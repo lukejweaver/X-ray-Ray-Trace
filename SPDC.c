@@ -1,5 +1,5 @@
 /*
-* Spdc
+* SPDC
 NOTE: NO phase change upon reflection included yet!!!!
 */
 
@@ -516,8 +516,8 @@ int main(int argc, char *argv[])
 		
 		if ( m >= 0.0 && m <= 1.0 && n >= 0.0 && n <= 1.0 ) {
 			//in crystal
-			double MagG, Magkp, MagkG, *d_rand, lambda1, lambda2, ALPHA, t2, absorptionLength;
-			Vector kp, G, u, Gprime, kG, kGunitV, k1prime, k2prime, k1, k2, PIntersection;
+			double MagG, Magkp, MagkG, *d_rand, lambda1, lambda2, t2, absorptionLength;
+			Vector kp, u, Gprime, kG, kGunitV, k1prime, k2prime, k1, k2;
 
 
 			// TODO: Because this step is generally repeated, it might be worth it to abstract to a helper function
