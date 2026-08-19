@@ -67,7 +67,8 @@ vector:
 	gcc -lm -Wall -c vector.c
 clean:
 	rm -rf *.o 
-	rm -rf test make_source propagate_by propagte_to optic_baffle aperture
+	rm -rf test make_source propagate_by propagate_to optic_baffle aperture
 	rm -rf detector reflective_optic print_rays transform propagate_to grep_rays
 	rm -rf flat_mirror grating_simple grating_flat reflective_shape circ_aperture
-	rm -rf set_rays	
+	rm -rf set_rays
+	rm -rf SPDC absorption_object
