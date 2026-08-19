@@ -1,4 +1,4 @@
-all: make_source propagate_by propagate_to optic_baffle aperture detector reflective_optic transform print_rays flat_mirror grating_simple grating_flat circ_aperture grep_rays set_rays
+all: make_source propagate_by propagate_to optic_baffle aperture detector reflective_optic transform print_rays flat_mirror grating_simple grating_flat circ_aperture grep_rays set_rays SPDC absorption_object
 
 print_rays : vector.o ray.o
 	gcc -lm -Wall print_rays.c vector.o ray.o -o print_rays
@@ -56,6 +56,12 @@ random:
 
 ray: vector.o
 	gcc -lm -Wall -c ray.c vector.o
+
+SPDC: vector.o ray.o rng-double.o
+	gcc -lm -Wall SPDC.c rng-double.o vector.o ray.o -o SPDC
+
+absorption_object: vector.o ray.o rng-double.o
+	gcc -lm -Wall absorption_object.c rng-double.o vector.o ray.o -o absorption_object
 
 vector: 
 	gcc -lm -Wall -c vector.c

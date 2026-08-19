@@ -64,8 +64,8 @@ int main(int argc, char *argv[])
 	
 	/* Long options */
         const struct option longopts[] = {
-                {"help",              0, NULL,               'h'},
-                {"input",             1, NULL,               'i'},
+        {"help",              0, NULL,               'h'},
+        {"input",             1, NULL,               'i'},
 		{"output",            1, NULL,               'o'},
 		{"P0",                1, NULL,               'a'},
 		{"P1",                1, NULL,               'b'},
