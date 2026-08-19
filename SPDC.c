@@ -33,25 +33,21 @@ enum {
 	Ignore_NonLinear
 };
 
-double as2a(double AlphaS, double a)
-{
+static double as2a(const double AlphaS, const double a) {
   return 2*acos(a*sin(AlphaS)/sqrt(pow(a,2)-2*a*cos(AlphaS)+1));
 }
 
-double as2ai(double AlphaS, double a)
-{
-  //fprintf(stderr, "AlphaI: %le, AlphaS: %le\n", acos((2*a-(1+pow(a,2))*cos(AlphaS))/(1+pow(a,2)-2*a*cos(AlphaS))), AlphaS);
+static double as2ai(const double AlphaS, const double a) {
   return acos((2*a-(1+pow(a,2))*cos(AlphaS))/(1+pow(a,2)-2*a*cos(AlphaS)));
 }
 
-double Calc_AlphaS_Min(double maxAlphaS, double a)
-{
-  double Alpha = as2a(maxAlphaS, a);
+static double Calc_AlphaS_Min(const double maxAlphaS, const double a) {
+  const double Alpha = as2a(maxAlphaS, a);
+
   return Alpha - maxAlphaS;
 }
 
-double I_preCDF(double AlphaS, double a, int CS_Method)
-{
+static double I_preCDF(const double AlphaS, const double a, const int CS_Method) {
 	double ICS;
 	switch (CS_Method)
 	{
@@ -59,10 +55,10 @@ double I_preCDF(double AlphaS, double a, int CS_Method)
 			ICS = 1/a*(log(fabs(1 - a*cos(AlphaS))) + (1 - pow(a, 2))/2/(1 - a*cos(AlphaS)));
 			break;
 		case Ignore_NonLinear:
-			double Term1 = 4.0/3.0/pow(1 - a*cos(AlphaS), 3);
-    		double Term2 = (1 - pow(a, 2))/pow(1 - a*cos(AlphaS), 4);
-    		double Term3 = pow(1 - pow(a, 2), 2)/5.0/pow(1 - a*cos(AlphaS), 5);
-    		double prefix = -pow(1 - pow(a, 2), 3)/(32.0 * a);
+			const double Term1 = 4.0/3.0/pow(1 - a*cos(AlphaS), 3);
+    		const double Term2 = (1 - pow(a, 2))/pow(1 - a*cos(AlphaS), 4);
+    		const double Term3 = pow(1 - pow(a, 2), 2)/5.0/pow(1 - a*cos(AlphaS), 5);
+    		const double prefix = -pow(1 - pow(a, 2), 3)/(32.0 * a);
     		ICS = prefix*(Term1 - Term2 + Term3);
 			break;
 		default:
@@ -72,8 +68,7 @@ double I_preCDF(double AlphaS, double a, int CS_Method)
     return ICS;
 }
 
-double I_DRV(double AlphaS, double a, int CS_Method)
-{
+static double I_DRV(const double AlphaS, const double a, const int CS_Method) {
 	double CS;
 	switch (CS_Method)
 	{
@@ -81,9 +76,9 @@ double I_DRV(double AlphaS, double a, int CS_Method)
 			CS = sin(AlphaS)*(1/(1 - a*cos(AlphaS)) - (1 - pow(a, 2))/2/pow((1 - a*cos(AlphaS)), 2));
 			break;
 		case Ignore_NonLinear:
-			double prefix = pow(1 - pow(a, 2), 3)/32.0;
-    		double Term1 = pow(1 + pow(a, 2) - 2*a*cos(AlphaS), 2);
-    		double Term2 = pow(1 - a*cos(AlphaS), 6);
+			const double prefix = pow(1 - pow(a, 2), 3)/32.0;
+    		const double Term1 = pow(1 + pow(a, 2) - 2*a*cos(AlphaS), 2);
+    		const double Term2 = pow(1 - a*cos(AlphaS), 6);
     		CS = prefix*Term1/Term2*sin(AlphaS);
 			break;
 		default:
@@ -94,25 +89,26 @@ double I_DRV(double AlphaS, double a, int CS_Method)
   return 1/(1-a*cos(AlphaS))-(1-pow(a,2))/2/pow((1-a*cos(AlphaS)),2);
 }
 
-double Newton_Raphson(double u, double a, double minAlphaS, double maxAlphaS, double Eps, int nIter, int CS_Method)
-{
+static double Newton_Raphson(
+		const double u,
+		const double a,
+		const double minAlphaS,
+		const double maxAlphaS,
+		const double Eps,
+		const int nIter,
+		const int CS_Method
+	) {
 	double AlphaS;
-	if (CS_Method == Complete)
-	{
+	if (CS_Method == Complete) {
 		AlphaS = acos((2*u-1-a)/(2*a*u-1-a));
 		AlphaS = fmin(fmax(AlphaS, minAlphaS), maxAlphaS);
-	}
-	else if (CS_Method == Geometric || CS_Method == Ignore_NonLinear)
-	{
+	} else if (CS_Method == Geometric || CS_Method == Ignore_NonLinear) {
 		AlphaS      	   = acos(a);
   		double AlphaS_Prev = AlphaS;
   		double I_minAlphaS = I_preCDF(minAlphaS, a, CS_Method);
   		double I_maxAlphaS = I_preCDF(maxAlphaS, a, CS_Method);
   		double Norm_Factor = I_maxAlphaS - I_minAlphaS;
   		double I_AlphaS    = 0;
-  		//double F           = 0;
-  		//double f           = 0;
-  		//fprintf(stderr, "minAlphaS: %le, minAlphaS: %le \n", minAlphaS, maxAlphaS);
   		for (int j = 1; j <= nIter; j++)
     	{
       		if (j==nIter)
@@ -123,13 +119,16 @@ double Newton_Raphson(double u, double a, double minAlphaS, double maxAlphaS, do
       		AlphaS = AlphaS - (I_AlphaS-I_minAlphaS-u*Norm_Factor)/I_DRV(AlphaS, a, CS_Method);
       		if (fabs(AlphaS_Prev - AlphaS) < Eps) break;
     	}
+	} else {
+		// TODO: Right now, uses the same method for Geometric and Ignore_NonLinear. Implement bespoke
+		//		clauses for these
+		AlphaS = acos(a);
 	}
       
   return AlphaS;
 }
 
-double* rand_double(int c, int n)
-{
+static double* rand_double(const int c, const int n) {
 /* 
    An encapsulation object that returns a pointer to an array of double precision
    random numbers.  The idea is to decouple the random number generator from the
@@ -197,7 +196,7 @@ static double lengthFromProbability(double lMax) {
 // 		now we care about whether or not it is attenuated
 // 		while we previously assumed it was absorbed and dared to
 // 		ask the question of WHERE it was absorbed.
-static double probabilityFromLength(double lTravelled) {
+static double probabilityFromLength(const double lTravelled) {
 	return 1 - exp(-mu*lTravelled);
 }
 
@@ -211,12 +210,11 @@ double brokenPowerLaw(double en, double params[]) {
 
 }
 
-static double gauss_rand()
-{
+static double gauss_rand() {
 
-        //creats 0 mean & unit sigma gaussian random numbers    
-        //using Box-Muller transfomre (there are better methods)
-        double dist, mag;
+        //creates 0 mean & unit sigma gaussian random numbers
+        //using Box-Muller transform (there are better methods)
+        double dist;
         double *var;
         do {
                 var = rand_double(R_DOUBLE,2);
@@ -224,7 +222,7 @@ static double gauss_rand()
                 var[1] = 2.0*var[1]-1.0;
                 dist = (var[0]*var[0]) + (var[1]*var[1]);
         } while (dist >= 1.0 || dist == 0.0);
-        mag = sqrt(-2.0*log(dist)/dist);
+        const double mag = sqrt(-2.0 * log(dist) / dist);
         dist = mag*var[0];
         return dist;
 }
@@ -400,7 +398,7 @@ int main(int argc, char *argv[])
 				break;
 
 			default :
-                fprintf(stderr,"Unexpected arguement \n");
+                fprintf(stderr,"Unexpected argument \n");
                 show_help(argv[0]);
                 return 1;
 
@@ -431,8 +429,6 @@ int main(int argc, char *argv[])
 	P0_back = sub(P0, mult(Normal, length));
 	P1_back = sub(P1, mult(Normal, length));
 	P2_back = sub(P2, mult(Normal, length));
-
-	// fprintf(stderr,"Normal: %g %g %g\n", Normal.x, Normal.y, Normal.z); //TEST
 
 	/* open files if necessary */
 	if ( inFileName != NULL ) {
@@ -518,7 +514,6 @@ int main(int argc, char *argv[])
 		m = m/B1mag; // was using unit length basis vectors to make math easier
 		n = n/B2mag; // convert back to regular size vector
 		
-		// fprintf(stderr, "Post: %le %le\n", m, n);
 		if ( m >= 0.0 && m <= 1.0 && n >= 0.0 && n <= 1.0 ) {
 			//in crystal
 			double MagG, Magkp, MagkG, *d_rand, lambda1, lambda2, ALPHA, t2, absorptionLength;
@@ -540,7 +535,6 @@ int main(int argc, char *argv[])
 			myRay.l += absorptionLength;
 			fprintf(stderr,"Length of Absorption: %g\n", absorptionLength);
 
-			Ray myRay1, myRay2;
 			Magkp = 2*PI/myRay.w;
 			kp = mult(myRay.v, Magkp);
 			MagG = (2*PI*sqrt(pow(mh,2)+pow(mk,2)+pow(ml,2))) / latticeConstant;
@@ -560,38 +554,20 @@ int main(int argc, char *argv[])
 			Gprime = mult(Gprime, MagG);
 			kG = add(kp,Gprime);
 			MagkG = magnitude(kG);
-			// fprintf(stderr, "GPrime: %le %le %le\n", Gprime);
+
 			double a = MagkG/Magkp;
-			// fprintf(stderr, "Magkp, MagkG, a: %le, %le, %le\n", Magkp, MagkG, a);
-		
+
+			// Outside of SPDC condition
 			if ( MagkG > Magkp ) {			
 				myRay.i = 1.0;
 				write_ray(out, myRay);
-				// Remark outside SPDC condition
-				// fprintf(stderr, "Outside SPDC condition\n");
-
+			// Generate SPDC photon pairs
 			} else {
-				// fprintf(stderr, "IN THE SPDC COND\n");
-				
-				//Rotate kG parallel to z axis using rotation matrix R
-				//NkG.x = (pow(kG.y,2)+pow(kG.x,2)*kG.z) * kG.x /(pow(kG.x,2)+pow(kG.y,2)) + kG.x*kG.y*(-1+kG.z)/(pow(kG.x,2)+pow(kG.y,2))*kG.y - kG.x * kG.z;
-				//NkG.y = (kG.x*kG.y*(-1+kG.z))/(pow(kG.x,2)+pow(kG.y,2))*kG.x +  (pow(kG.x,2)+pow(kG.y,2)*kG.z) * kG.y/(pow(kG.x,2)+pow(kG.y,2)) - kG.y * kG.z;
-				//NkG.z = kG.x*kG.x + kG.y*kG.y + kG.z*kG.z;
-				//NkG.x = 0;
-				//NkG.y = 0;
-				//NkG.z = magnitude(kG);
-								
+				Ray myRay1, myRay2;
 
 				// Here we need to rotate k1 and k2 in the prime system about the z-axis randomly by 2Pi
 				double cos_theta = cos(2*PI*d_rand[1]); 
 				double sin_theta = sin(2*PI*d_rand[1]);
-				
-				//double theta = angRange*(d_rand[1]-0.5) + angBias; //angRange and angBias give us freedom to filtere illumination to a specific angle of cone if it desired; we flip signal and idler randomly by RandomRotate=1 
-				//if (d_rand[2] > 0.5) {
-				//	theta += RandomRotate*PI;
-				//}
-				//double cos_theta = cos(theta);   
-				//double sin_theta = sin(theta);
 				
 				double xr = d_rand[2];
 				if (CS_Method == Complete){
@@ -599,21 +575,11 @@ int main(int argc, char *argv[])
 					double xr_max = (1+a)*(cos(maxAlphaS)-1)/2/(a*cos(maxAlphaS)-1);
 					xr  = (xr_max - xr_min)*xr + xr_min;
 				}
-				//int Flip  = d_rand[3] > 0.5;
-
 				
 				maxAlphaS = fmin(maxAlphaS, PI);
 				minAlphaS = Calc_AlphaS_Min(maxAlphaS, a);
 				double AlphaS = Newton_Raphson(xr, a, minAlphaS, maxAlphaS, Eps, nIter, CS_Method);
 				double AlphaI = as2ai(AlphaS, a);
-
-			        //if (d_rand[1] < 0.5)
-				//{
-				//  fprintf(Alpha_file,"%le, %le, %le\n",AlphaS, AlphaI, AlphaS+AlphaI);
-				//} else
-				//{
-				//  fprintf(Alpha_file,"%le, %le, %le\n",AlphaI, AlphaS, AlphaS+AlphaI);
-				//}
 
 				fprintf(Alpha_file,"%le, %le, %le\n",AlphaS, AlphaI, AlphaS+AlphaI);
 				
