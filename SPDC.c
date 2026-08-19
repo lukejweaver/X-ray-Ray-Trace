@@ -14,6 +14,44 @@ NOTE: NO phase change upon reflection included yet!!!!
 #include "rng-double.h"
 #define PI 3.14159265358979323846264338327
 
+// The parameters needed for the energy function
+static const int NUMBREAKS = 3;
+static const double RHODIAMOND = 3.52; // (g/cm^3)
+static const double METERCONVERSION = 100.0; // (cm/m)
+static const double PLANCKSCONST = 4.135667696E-15; // (eV*s)
+static const double C = 2.99792458E8; // (m/s)
+static const double LAMBDAREF = (C*PLANCKSCONST)/1000.0; // (m)
+static const double MUENPARAMS[] = {
+	2642.9468157288966,
+	-2.6134742879397224,
+	2.7626072561542202E-11,
+	0.2179359360037202,
+	1.0358669667182707,
+	2.739117109789407E-12,
+	0.4377032266044193,
+	0.36280852287399196,
+	6.048610390536666E-10,
+	0.7866647477547761,
+	-0.3101628461979977
+}; // Absorption
+static const double MUATTPARAMS[] = {
+	230699.73978300326,
+	-1.717181651248473,
+	5.934102415677961E-11,
+	0.35189163580621663,
+	1.6658486439969178,
+	5.884579692822573E-10,
+	3.2167028541046983,
+	-0.8070688393321273,
+	1.2133079865574828E-13,
+	0.4235414637764387,
+	-0.30045716769404335
+}; // Attenuation
+
+enum {
+	ABS, // Absorbance
+	ATT  // Attenuation
+};
 
 enum {
         GAUSSIAN,
@@ -180,25 +218,6 @@ static double* rand_double(const int c, const int n) {
 	return NULL;	
 }
 
-// Placeholder
-static double muEn = 1493.184; // inverse meters
-static double mu = 1493.184; // inverse meters
-
-// CDF scaled to the max length of the ray path
-// 		obtained from integrating the distribution function.
-static double lengthFromProbability(double lMax) {
-	const double *p = rand_double(R_DOUBLE,1);
-
-	return -log(1-p[0]*(1-exp(-muEn*lMax)))/(muEn);
-}
-
-// PDF NOT scaled to the max length of the ray path because
-// 		now we care about whether or not it is attenuated
-// 		while we previously assumed it was absorbed and dared to
-// 		ask the question of WHERE it was absorbed.
-static double probabilityFromLength(const double lTravelled) {
-	return 1 - exp(-mu*lTravelled);
-}
 
 // Our inputs are energy and the parameters for the broken power law (which will always be 11)
 // It is a magic number, but we only need 11 total parameters:
@@ -206,8 +225,65 @@ static double probabilityFromLength(const double lTravelled) {
 // 		P_1: First power law slope
 // 		P_2-P4: Second power law params
 // 		...
-double brokenPowerLaw(double en, double params[]) {
+/**
+ *
+ * @param wavelength wavelength in m of the photon
+ * @param interactionParams
+ * @return The linear decay coefficient of photon
+ */
+static double brokenPowerLawFit(const double wavelength, const double interactionParams[]) {
+	double attenuationCoefficient = interactionParams[0]*pow(LAMBDAREF/wavelength, interactionParams[1]);
 
+	double prevSlope = interactionParams[1];
+	for (int i = 1; i <= NUMBREAKS; i++) {
+		const int baseParamIdx = 2 + 3*(i - 1);
+
+		const double Eb = interactionParams[baseParamIdx];
+		const double s = interactionParams[baseParamIdx + 1];
+		const double nextSlope = interactionParams[baseParamIdx + 2];
+
+		attenuationCoefficient *= pow(1.0 + pow(Eb/wavelength, 1/s), s*(nextSlope - prevSlope));
+		prevSlope = nextSlope;
+	}
+
+	return attenuationCoefficient;
+}
+
+/**
+ *
+ * @param wavelength Wavelength in m of the photon
+ * @param interactionType The type of interaction from ENUM {ABS, ATT}
+ * @return The linear decay coefficient of photon
+ */
+static double linearInteractionCoefficient(const double wavelength, const int interactionType) {
+	switch (interactionType) {
+		case ATT:
+			return brokenPowerLawFit(wavelength, MUATTPARAMS)*RHODIAMOND*METERCONVERSION;
+		case ABS:
+			return brokenPowerLawFit(wavelength, MUENPARAMS)*RHODIAMOND*METERCONVERSION;
+		default:
+			fprintf(stderr, "Unexpected argument. Accepted Values: {ABS, ATT} \n");
+			return 0.0;
+	}
+}
+
+// CDF scaled to the max length of the ray path
+// 		obtained from integrating the distribution function.
+static double lengthFromProbability(const double lMax, const double wavelength) {
+	const double *p = rand_double(R_DOUBLE,1);
+	const double interactionCoefficient = linearInteractionCoefficient(wavelength, ABS);
+
+	return -log(1-p[0]*(1-exp(-interactionCoefficient*lMax)))/(interactionCoefficient);
+}
+
+// PDF NOT scaled to the max length of the ray path because
+// 		now we care about whether or not it is attenuated
+// 		while we previously assumed it was absorbed and dared to
+// 		ask the question of WHERE it was absorbed.
+static double probabilityFromLength(const double lTravelled, const double wavelength) {
+	const double interactionCoefficient = linearInteractionCoefficient(wavelength, ATT);
+
+	return 1 - exp(-interactionCoefficient*lTravelled);
 }
 
 static double gauss_rand() {
@@ -528,12 +604,10 @@ int main(int argc, char *argv[])
 			t2 = (dot(Normal, sub(P0_back, myRay.pos))/dot(Normal, myRay.v));
 			// Determines points of intersection in plane. Currently not needed, but leaving here in perpetuity
 			// PIntersection = add(mult(myRay.v, t2), myRay.pos);
-			// TODO: Implement energy scaling
-			absorptionLength = lengthFromProbability(t2);
-			// Updated the ray path length and position
+			absorptionLength = lengthFromProbability(t2, myRay.w);
+			// Update the ray path length and position
 			myRay.pos = add(mult(myRay.v, absorptionLength), myRay.pos);
 			myRay.l += absorptionLength;
-			fprintf(stderr,"Length of Absorption: %g\n", absorptionLength);
 
 			Magkp = 2*PI/myRay.w;
 			kp = mult(myRay.v, Magkp);
@@ -633,8 +707,8 @@ int main(int argc, char *argv[])
 
 				pAtt = rand_double(R_DOUBLE, 2);
 
-				myRay1.i = (pAtt[0] < probabilityFromLength(t3)) ? 0.0 : 1.0;
-				myRay2.i = (pAtt[1] < probabilityFromLength(t4)) ? 0.0 : 1.0;
+				myRay1.i = (pAtt[0] < probabilityFromLength(t3, myRay1.w)) ? 0.0 : 1.0;
+				myRay2.i = (pAtt[1] < probabilityFromLength(t4, myRay2.w)) ? 0.0 : 1.0;
 
 				write_ray(out, myRay1);
 				write_ray(out, myRay2);
